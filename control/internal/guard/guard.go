@@ -50,6 +50,7 @@ type Guard struct {
 	enforceMu map[int64]*sync.Mutex
 	failures  map[int64]int // consecutive failed checks
 	warned    map[int64]bool
+	lastOK    map[int64]time.Time // last successful check per chat (this process)
 	income    map[int64]incomeCache
 }
 
@@ -68,6 +69,7 @@ func New(opt Options, st *store.Store, n Notifier) *Guard {
 		enforceMu: map[int64]*sync.Mutex{},
 		failures:  map[int64]int{},
 		warned:    map[int64]bool{},
+		lastOK:    map[int64]time.Time{},
 		income:    map[int64]incomeCache{},
 	}
 }
@@ -442,8 +444,26 @@ func (g *Guard) recordFailure(chatID int64, lang string, err error) {
 	}
 }
 
+// Health reports, for every chat with a failing or successful check in this process, the consecutive failures and
+// the time of the last successful check (zero = none yet). The watchdog ping carries it: a guard that cannot read
+// the account is blind even while the process is alive.
+func (g *Guard) Health() (lastOK map[int64]time.Time, failures map[int64]int) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	lastOK = make(map[int64]time.Time, len(g.lastOK))
+	for k, v := range g.lastOK {
+		lastOK[k] = v
+	}
+	failures = make(map[int64]int, len(g.failures))
+	for k, v := range g.failures {
+		failures[k] = v
+	}
+	return lastOK, failures
+}
+
 func (g *Guard) recordSuccess(chatID int64, lang string) {
 	g.mu.Lock()
+	g.lastOK[chatID] = g.opt.Now()
 	warned := g.warned[chatID]
 	delete(g.failures, chatID)
 	delete(g.warned, chatID)

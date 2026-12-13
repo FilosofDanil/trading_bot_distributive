@@ -6,7 +6,35 @@ This is a clean version of the architecture. Working code is being moved here pi
 (`lossguard/`, `Trading_Bot/`, `journal/`). A detailed diagram is in
 `Engine/docs/trading_infrastructure.html` (it should be moved to `docs/architecture.html`).
 
-## Current state: round 1 — `control` on Railway
+## Current state: round 6 — one service `trader` + `watchdog` (2026-12-13)
+
+```
+Railway project trading_bot_distributive (EU West)
+├── trader   (root /, trader/Dockerfile, volume /data)   one Go process:
+│     control/app ── Telegram bot, risk guard (10 s), runner registry, /backup, heartbeat
+│        │  in-memory http.RoundTripper (no TCP)        loopback keyserver 127.0.0.1:8090 (Binance key)
+│        ├── funding  = funding_carry/app   (CARRY_* settings)
+│        └── bounce   = density_bounce/app  (BOUNCE_* settings)
+├── watchdog (root /watchdog)   POST /ping every 60 s from trader; alerts via the same bot when trader is silent
+│                               (3 min), restarts, its guard is blind (5 min) or two copies run
+└── density-bounce, funding-carry (root /tools/volexport)   old runner volumes, read-only, for the one-time copy
+```
+
+trader variables: TELEGRAM_BOT_TOKEN, ALLOWED_USER_IDS, ENCRYPTION_KEY, CONTROL_TOKEN (control); BOTS
+(funding,bounce); CARRY_MODE, CARRY_CAPITAL, CARRY_MAX_COINS, ...; BOUNCE_MODE, BOUNCE_CAPITAL, BOUNCE_NOTIONAL,
+BOUNCE_LEVERAGE, BOUNCE_MAX_OPEN, BOUNCE_DAY_LOSS, BOUNCE_TOTAL_LOSS, BOUNCE_MAX_CONSEC_LOSSES, BOUNCE_FEE_REBATE;
+WATCHDOG_URL (+ WATCHDOG_TOKEN, default CONTROL_TOKEN); BACKUP_AT (03:00 UTC), BACKUP=off; MIGRATE_FROM (old
+volexport URLs; files are copied once, never overwritten, `.migrated-<host>` markers). watchdog variables:
+TELEGRAM_BOT_TOKEN, ALLOWED_USER_IDS, PING_TOKEN (= trader's CONTROL_TOKEN), PORT=8080.
+
+Backup: `/backup` or daily at 03:00 UTC (and after a start when the last one is older than a day) — a tar.gz of
+/data (without *.key / *.tmp) is streamed to a temp file, sent to the owner's chat, and the previous snapshot
+message is deleted: only the latest snapshot exists. state.json inside holds the Binance key encrypted with
+ENCRYPTION_KEY, which is not in the archive.
+
+The sections below describe earlier rounds (history).
+
+## Round 1 — `control` on Railway
 
 `control/` is the LossGuard Telegram bot ported from `Engine/lossguard`: it checks the account every 10 s,
 alerts at a 10 % daily loss, and at 20 % cancels all orders, closes all positions and blocks trading for 24 h.

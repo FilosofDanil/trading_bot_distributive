@@ -36,7 +36,27 @@ type Bot struct {
 	viewMu  sync.Mutex
 	views   map[int64]string     // chat id -> keyboard view (keyboards.go); absent = main menu
 	flatten map[int64]flattenAsk // pending "close all" confirmations
+
+	extra map[string]Command // commands added by the embedding service (trader: /backup)
 }
+
+// Command is a command added from outside the package. Run gets the private chat, the language and the arguments;
+// it runs in its own goroutine, so a slow command (an upload) does not hold up the update loop.
+type Command struct {
+	EN, RU string // menu descriptions
+	Run    func(ctx context.Context, chatID int64, lang, args string)
+}
+
+// AddCommand registers an extra command; call it before RegisterCommands and Run.
+func (b *Bot) AddCommand(name string, c Command) {
+	if b.extra == nil {
+		b.extra = map[string]Command{}
+	}
+	b.extra[name] = c
+}
+
+// Reply sends text (HTML) to a chat with its keyboard, for extra commands.
+func (b *Bot) Reply(chatID int64, lang, text string) { b.send(chatID, lang, text) }
 
 type Options struct {
 	AllowedUserIDs   map[int64]bool
@@ -131,6 +151,10 @@ func (b *Bot) RegisterCommands() {
 			{Command: "debug", Description: "Диагностика раннеров"},
 			{Command: "ping", Description: "Проверить все раннеры"},
 		},
+	}
+	for name, c := range b.extra {
+		menus[""] = append(menus[""], tgbotapi.BotCommand{Command: name, Description: c.EN})
+		menus[i18n.RU] = append(menus[i18n.RU], tgbotapi.BotCommand{Command: name, Description: c.RU})
 	}
 	for lang, cmds := range menus {
 		cfg := tgbotapi.NewSetMyCommandsWithScopeAndLanguage(tgbotapi.NewBotCommandScopeDefault(), lang, cmds...)
@@ -228,6 +252,18 @@ func (b *Bot) handleMessage(ctx context.Context, m *tgbotapi.Message) {
 			}
 			b.runnerAction(ctx, chatID, lang, by, m.Command(), strings.TrimSpace(m.CommandArguments()))
 		default:
+			if c, ok := b.extra[m.Command()]; ok {
+				args := strings.TrimSpace(m.CommandArguments())
+				go func() {
+					defer func() {
+						if p := recover(); p != nil {
+							log.Printf("command /%s panic: %v", m.Command(), p)
+						}
+					}()
+					c.Run(ctx, chatID, lang, args)
+				}()
+				return
+			}
 			b.send(chatID, lang, i18n.T(lang, "unknown"))
 		}
 		return

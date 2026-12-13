@@ -1,0 +1,15 @@
+# Used only by builds whose context is the repository root (trader/Dockerfile).
+.git
+.github
+docs
+tools
+watchdog
+graphify-out
+**/data
+**/.env
+**/*.env
+**/*.key
+**/*.exe
+density_bounce/bounce
+density_bounce/tests
+**/__pycache__

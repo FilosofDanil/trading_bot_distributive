@@ -251,3 +251,35 @@ Hard rule: the Go runners read the state files the Python runners left on /data 
       passed the account check (not live-blocked), live state /data/bounce_live_state.json (74 trades so far, -24.7359
       USDT from earlier live versions), no leftovers to reconcile, no foreign symbols beyond BTC / ETH; the guard counts
       only v0.5.0 trades. First real-money run of the Go live broker: watch the first entry / stop / close
+
+# Round 6 — one service `trader` + `watchdog` (goal 2026-12-13)
+
+Owner decisions (2026-12-13, Engine/docs/trading_infrastructure.html rev. 13.12):
+1. Watchdog: ping once a minute; alarms go through the SAME Telegram bot to the same chat; a separate service.
+2. control + runners = ONE Go service (no Python). Supersedes engine_plan.md D1 ("engine + separate control").
+3. Go: goroutines + channels where they help (bots and the main program).
+4. Backups: keep only the latest snapshot, never buffer the whole archive in RAM.
+
+State before (2026-12-13): control (LossGuard, key in its encrypted /data/state.json, KEY_SERVER_PORT 8090),
+funding-carry v0.2.0 live (book empty, equity 300), density-bounce v0.5.0 live (no trades since 12-11), no Postgres.
+control logged 94 failed account checks (timeouts) 12-09..12-11: the guard was blind and nobody was told.
+
+Design: modules keep their folders; each exposes package `app` (its old main.go body) and `trader/` wires them in
+one process (go.mod `replace ../control` etc., build context = repo root). control → runners over an in-memory
+http.RoundTripper (no TCP); the key goes to the runners over a loopback-only keyserver. The old runner volumes are
+copied by `tools/volexport` (deployed on the old runner services) → trader pulls them at boot (MIGRATE_FROM).
+
+- [x] control/app (main.go body) + in-process runners + loopback keys + /backup + watchdog ping
+      (async Telegram updates dropped on purpose: they could reorder the key wizard; only /backup runs in a goroutine)
+- [x] funding_carry/app, density_bounce/app (env injected, errors instead of os.Exit); main.go = thin wrappers
+- [x] trader/ module: main, env prefixes (CARRY_*, BOUNCE_*), migrate, Dockerfile (context = repo root)
+- [x] watchdog/ module + tests (duplicate rule: only when an older boot pings after a newer one appeared);
+      tools/volexport/ module + tests
+- [x] CI jobs for trader / watchdog / volexport; gofmt, vet, test all modules; docker build trader, watchdog, volexport
+- [x] Railway: variables (BOUNCE_*, CARRY_*, BOTS, MIGRATE_FROM, WATCHDOG_URL; RUNNERS and KEY_SERVER_PORT removed),
+      control → renamed trader (root /, dockerfile trader/Dockerfile, watch paths), old runners → root
+      /tools/volexport, new service watchdog (root /watchdog, vars referenced from trader). Railway rejects
+      railwayConfigFile now (config-as-code deprecated): the settings live in the services themselves.
+- [ ] commit + push (deploy); verify: migration, both bots loaded with their old state, /bots polls in-process,
+      watchdog receives pings + Telegram start message, backup sent, no errors
+- [ ] docs: README architecture, CLAUDE.md (one service), engine_plan.md note

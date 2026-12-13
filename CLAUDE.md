@@ -26,7 +26,17 @@ RAM costs about $10 per GB a month on Railway. A volume costs $0.15 per GB a mon
 
 ## Conventions
 
-- Each service is its own Go module in its own folder (= its Railway Root Directory). Services do not share code.
+- One trading service (owner's decision 2026-12-13): `trader/` runs control and every bot in ONE process. The
+  modules keep their folders (`control/`, `funding_carry/`, `density_bounce/`), each exposes package `app`, and
+  `trader/go.mod` pulls them in with `replace ../<dir>`; trader's build context is the repo root. A new bot = a new
+  module with an `app` package + a case in `trader/main.go` + its settings under its own env prefix
+  (`CARRY_*`, `BOUNCE_*`, ...). Do not add a separate Railway service for a bot.
+- `watchdog/` is the only other long-running service: trader pings it every minute; it alerts through the same
+  Telegram bot (sendMessage only, never getUpdates). `tools/volexport` exists only for the one-time volume copy.
+- Railway service settings (root directory, Dockerfile path, watch paths) live in the services, not in
+  railway.json (config-as-code is deprecated there).
+- Backups: one snapshot only (control/internal/backup): a streamed tar.gz of /data sent to the owner's chat, the
+  previous message deleted. Never keep older snapshots, never build the archive in memory.
 - `gofmt`, `go vet` and `go test ./...` must pass. CI and the Docker build both run the tests.
 - The runner HTTP contract is in `docs/runner_api.md`. State files on `/data` stay backward compatible: a new
   version must read the file the previous one wrote. A live runner may hold real positions.

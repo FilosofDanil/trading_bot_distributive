@@ -9,7 +9,7 @@ import (
 
 // TestE2E runs against a real runner (skipped unless RUNNER_E2E_URL is set), e.g.
 //
-//	CONTROL_TOKEN=dev python -m carry serve   (in funding_carry/)
+//	CONTROL_TOKEN=dev go run . serve          (in funding_carry/ or density_bounce/)
 //	RUNNER_E2E_URL=http://127.0.0.1:8080 RUNNER_E2E_TOKEN=dev go test ./internal/runners -run E2E -v
 func TestE2E(t *testing.T) {
 	url := os.Getenv("RUNNER_E2E_URL")

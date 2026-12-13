@@ -51,6 +51,51 @@ jobs:
       - run: go vet ./...
       - run: go test ./...
 
+  trader:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: trader
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: trader/go.mod
+          cache-dependency-path: trader/go.sum
+      - run: test -z "$(gofmt -l .)" || (gofmt -l . && exit 1)
+      - run: go vet ./...
+      - run: go test ./...
+
+  watchdog:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: watchdog
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: watchdog/go.mod
+          cache: false
+      - run: test -z "$(gofmt -l .)" || (gofmt -l . && exit 1)
+      - run: go vet ./...
+      - run: go test ./...
+
+  volexport:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: tools/volexport
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: tools/volexport/go.mod
+          cache: false
+      - run: test -z "$(gofmt -l .)" || (gofmt -l . && exit 1)
+      - run: go vet ./...
+      - run: go test ./...
+
   no-secrets:
     runs-on: ubuntu-latest
     steps:
