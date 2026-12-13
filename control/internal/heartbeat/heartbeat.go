@@ -184,6 +184,8 @@ func (p *Pinger) Run(ctx context.Context) {
 			bctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 			if err := p.send(bctx, p.payload("shutdown")); err != nil {
 				log.Printf("heartbeat: bye: %v", err)
+			} else {
+				log.Print("heartbeat: bye sent")
 			}
 			cancel()
 			return

@@ -203,7 +203,10 @@ func Run(ctx context.Context, o Options) error {
 		})
 		log.Printf("backup: one snapshot of %s kept, daily at %s UTC and on /backup", filepath.Dir(cfg.StateFile), envOr("BACKUP_AT", "03:00"))
 	}
-	if url := strings.TrimRight(strings.TrimSpace(os.Getenv("WATCHDOG_URL")), "/"); url != "" {
+	hbDone := make(chan struct{}) // closed when the heartbeat has sent its bye
+	if url := strings.TrimRight(strings.TrimSpace(os.Getenv("WATCHDOG_URL")), "/"); url == "" {
+		close(hbDone)
+	} else {
 		token := strings.TrimSpace(os.Getenv("WATCHDOG_TOKEN"))
 		if token == "" {
 			token = cfg.ControlToken
@@ -212,7 +215,7 @@ func Run(ctx context.Context, o Options) error {
 			Status: func() (*heartbeat.Guard, []heartbeat.Bot, int64) {
 				return guardHealth(st, g, start), botHealth(reg), backupAge(bk)
 			}}
-		go p.Run(ctx)
+		go func() { p.Run(ctx); close(hbDone) }()
 	}
 
 	go g.Run(ctx)
@@ -222,6 +225,11 @@ func Run(ctx context.Context, o Options) error {
 		go o.Started(&Handle{b: b})
 	}
 	b.Run(ctx)
+	stop()
+	select { // a planned stop must reach the watchdog as a bye, not as a crash
+	case <-hbDone:
+	case <-time.After(4 * time.Second):
+	}
 	log.Print("control: stopped")
 	return nil
 }
