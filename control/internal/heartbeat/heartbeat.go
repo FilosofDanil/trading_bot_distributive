@@ -148,8 +148,11 @@ func (p *Pinger) Once(ctx context.Context) error {
 			int(now.Sub(p.lastAck)/time.Minute), err)
 	}
 	p.mu.Unlock()
-	if msg != "" && p.Notify != nil {
-		p.Notify(msg)
+	if msg != "" {
+		log.Printf("heartbeat: telegram: %s", msg)
+		if p.Notify != nil {
+			p.Notify(msg)
+		}
 	}
 	return err
 }

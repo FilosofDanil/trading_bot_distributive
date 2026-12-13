@@ -280,6 +280,11 @@ copied by `tools/volexport` (deployed on the old runner services) → trader pul
       control → renamed trader (root /, dockerfile trader/Dockerfile, watch paths), old runners → root
       /tools/volexport, new service watchdog (root /watchdog, vars referenced from trader). Railway rejects
       railwayConfigFile now (config-as-code deprecated): the settings live in the services themselves.
-- [ ] commit + push (deploy); verify: migration, both bots loaded with their old state, /bots polls in-process,
-      watchdog receives pings + Telegram start message, backup sent, no errors
+- [x] commit 1e7c876 + push (deploy 2026-12-13 10:32 UTC). Verified in logs: migration 8 files / 647 KB
+      (bounce 6 at 10:32:44; carry 2 at 10:35:24 after 4 retries — internal DNS still pointed at the old
+      container), bots started only after that: bounce.density v0.5.0 live, 78 trades so far (-24.40 USDT);
+      funding.carry v0.2.0 live, equity 300, 0 pairs; key served once over loopback; watchdog start message sent,
+      first ping 10:33:44; catch-up backup sent 10:34:44 (8 files, 113 KB)
+- [ ] alert test: watchdog PING_TOKEN broken on purpose (10:36) → watchdog "no pings" + trader "watchdog не
+      отвечает"; token restored → recovery; then a trader redeploy → "перезапущен штатно", markers skip migration
 - [ ] docs: README architecture, CLAUDE.md (one service), engine_plan.md note
