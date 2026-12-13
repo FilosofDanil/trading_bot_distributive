@@ -5,6 +5,7 @@ go 1.24.3
 require (
 	control v0.0.0
 	densitybounce v0.0.0
+	engine v0.0.0
 	fundingcarry v0.0.0
 )
 
@@ -17,5 +18,6 @@ require (
 replace (
 	control => ../control
 	densitybounce => ../density_bounce
+	engine => ../engine
 	fundingcarry => ../funding_carry
 )

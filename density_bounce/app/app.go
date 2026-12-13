@@ -114,6 +114,27 @@ func build(env Getenv) (*runner.Runner, error) {
 	return runner.New(store, "live", notify, "", rest), nil
 }
 
+// Defaults are the strategy parameters (PARAMS keys) and the risk settings (env names) with their values after
+// applying params (a PARAMS JSON, "" = none) and env: what a new bot of this kind starts from.
+func Defaults(params string, env Getenv) (map[string]any, map[string]float64, error) {
+	saveP, saveR := setup.P, trader.RISK
+	defer func() { setup.P, trader.RISK = saveP, saveR }()
+	setup.P, trader.RISK = setup.Default(), trader.DefaultRisk()
+	if err := setup.LoadParams(params); err != nil {
+		return nil, nil, fmt.Errorf("PARAMS: %v", err)
+	}
+	if env != nil {
+		if err := trader.LoadRisk(env); err != nil {
+			return nil, nil, err
+		}
+	}
+	r := trader.RISK
+	risk := map[string]float64{"NOTIONAL": r.Notional, "RISK_USD": r.RiskUSD, "MAX_OPEN": float64(r.MaxOpen),
+		"DAY_LOSS": r.DayLoss, "DAY_LOSS_R": r.DayLossR, "TOTAL_LOSS": r.TotalLoss, "MAX_CONSEC_LOSSES": float64(r.MaxConsec),
+		"MAX_TRADES_DAY": float64(r.MaxTradesDay), "LEVERAGE": float64(r.Leverage), "FEE_REBATE": r.FeeRebate}
+	return setup.Values(setup.P), risk, nil
+}
+
 // Run starts the market loop and blocks until ctx ends; then it stops the loop and saves the state. Open live
 // trades keep their exchange-side stop and take; the next start reconciles them.
 func (s *Service) Run(ctx context.Context) error {

@@ -127,6 +127,22 @@ func fieldTable(p *Params) []field {
 	}
 }
 
+// Values are the PARAMS of p as a map (the engine shows them as the parameters of a density.bounce bot).
+func Values(p Params) map[string]any {
+	out := map[string]any{}
+	for _, f := range fieldTable(&p) {
+		switch f.kind {
+		case kFloat:
+			out[f.name] = *f.f
+		case kInt:
+			out[f.name] = *f.i
+		case kBool:
+			out[f.name] = *f.b
+		}
+	}
+	return out
+}
+
 // Keys are the sorted PARAMS keys of P.
 func Keys() []string {
 	var ks []string

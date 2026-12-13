@@ -19,6 +19,8 @@ state.json
 *.dump
 *.jsonl
 *.csv
+# public Binance bars the Go/Python parity test reads (the Docker build runs it)
+!engine/swing/testdata/*.csv
 
 # Build output
 *.exe

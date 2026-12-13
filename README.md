@@ -32,6 +32,17 @@ Backup: `/backup` or daily at 03:00 UTC (and after a start when the last one is 
 message is deleted: only the latest snapshot exists. state.json inside holds the Binance key encrypted with
 ENCRYPTION_KEY, which is not in the archive.
 
+## Round 7 — configurable bots (engine)
+
+A strategy is a **kind** (code + a parameter table); a bot is an **instance** of a kind with its own mode, capital,
+parameters and journal. Any number of copies of one kind run side by side in different configurations, in paper
+mode on the live Binance stream (latency, slippage, taker/maker fees, wick stops, real funding, lot rules), not a
+backtest. Kinds: `swing.bounce`, `swing.breakout` (SwingBot, ported from Python with a bar-by-bar parity test),
+`density.bounce`, `funding.carry` (the live bots' code, run as child processes). Telegram: `/kinds`, `/kind`,
+`/newbot`, `/clonebot`, `/editbot`, `/delbot`, `/botspec`, `/engine`; the bots also appear in `/bots`. Details:
+[`docs/engine.md`](docs/engine.md). New bots are paper-only for now; the env-configured `funding` and `bounce`
+runners are unchanged.
+
 The sections below describe earlier rounds (history).
 
 ## Round 1 — `control` on Railway

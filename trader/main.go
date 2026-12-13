@@ -8,6 +8,10 @@
 // them. Settings of the bots carry a prefix so they cannot collide: CARRY_MODE, CARRY_CAPITAL, CARRY_MAX_COINS, ...
 // and BOUNCE_MODE, BOUNCE_CAPITAL, BOUNCE_NOTIONAL, ... (see README.md). BOTS lists the bots to run
 // (funding,bounce). MIGRATE_FROM copies the old runner volumes once at the first start (migrate.go).
+//
+// The engine (module engine/, runner "engine") runs the configurable bots: kinds compiled in (swing.bounce,
+// swing.breakout, density.bounce, funding.carry), bots created from Telegram (/newbot ...) and kept in
+// /data/engine/bots.json. ENGINE=off disables it. `trader child density|carry` is one bot of a child kind.
 package main
 
 import (
@@ -19,6 +23,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -31,9 +36,13 @@ import (
 	bounceapp "densitybounce/app"
 
 	ctlapp "control/app"
+
+	"engine"
+	"engine/market"
+	"engine/swingkind"
 )
 
-const version = "trader 1.0.0"
+const version = "trader 1.1.0"
 
 const keyAddr = "127.0.0.1:8090"
 
@@ -41,6 +50,13 @@ func main() {
 	log.SetFlags(log.LstdFlags | log.LUTC)
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	if len(os.Args) >= 3 && os.Args[1] == "child" {
+		if err := runChild(ctx, os.Args[2]); err != nil {
+			log.Printf("child %s: %v", os.Args[2], err)
+			os.Exit(1)
+		}
+		return
+	}
 
 	bots := enabledBots(os.Getenv("BOTS"))
 	slots := map[string]*lazy{}
@@ -49,13 +65,27 @@ func main() {
 		slots[name] = newLazy("starting")
 		runners = append(runners, ctlapp.Runner{Name: name, Handler: slots[name]})
 	}
+	mgr, hub := newEngine()
+	var cmds []ctlapp.Command
+	if mgr != nil {
+		runners = append(runners, ctlapp.Runner{Name: "engine", Handler: mgr.Handler()})
+		for _, c := range mgr.Commands() {
+			cmds = append(cmds, ctlapp.Command{Name: c.Name, EN: c.EN, RU: c.RU, Run: c.Run})
+		}
+	}
 	var wg sync.WaitGroup
 	err := ctlapp.Run(ctx, ctlapp.Options{
 		Version:     version,
 		Runners:     runners,
 		KeyLoopback: keyAddr,
+		Commands:    cmds,
 		Started: func(h *ctlapp.Handle) {
 			startBots(ctx, h, bots, slots, &wg)
+			if mgr != nil {
+				mgr.SetNotify(h.NotifyAll)
+				go hub.Run(ctx)
+				mgr.Start(ctx)
+			}
 		},
 	})
 	stop()
@@ -63,7 +93,13 @@ func main() {
 		log.Printf("trader: control: %v", err)
 	}
 	done := make(chan struct{})
-	go func() { wg.Wait(); close(done) }()
+	go func() {
+		wg.Wait()
+		if mgr != nil {
+			mgr.Wait(25 * time.Second)
+		}
+		close(done)
+	}()
 	select { // the bots save their state on the way out
 	case <-done:
 	case <-time.After(25 * time.Second):
@@ -73,6 +109,37 @@ func main() {
 	if err != nil {
 		os.Exit(1)
 	}
+}
+
+// newEngine builds the bot manager (nil when ENGINE=off or the registry cannot be read: the rest still runs).
+func newEngine() (*engine.Manager, *market.Hub) {
+	if strings.EqualFold(strings.TrimSpace(os.Getenv("ENGINE")), "off") {
+		return nil, nil
+	}
+	hub := market.New()
+	if v := strings.TrimSpace(os.Getenv("ENGINE_REST")); v != "" {
+		hub.REST = v
+	}
+	if v := strings.TrimSpace(os.Getenv("ENGINE_WS")); v != "" {
+		hub.WS = strings.Split(v, ",")
+	}
+	kinds := []*engine.Kind{swingkind.Bounce(), swingkind.Breakout()}
+	if k, err := densityKind(); err != nil {
+		log.Printf("trader: engine: %v (kind density.bounce left out)", err)
+	} else {
+		kinds = append(kinds, k)
+	}
+	kinds = append(kinds, carryKind())
+	maxBots, _ := strconv.Atoi(os.Getenv("ENGINE_MAX_BOTS"))
+	root := filepath.Join(filepath.Dir(envOr("STATE_FILE", "/data/state.json")), "engine")
+	mgr, err := engine.New(engine.Config{Root: root, Hub: hub, Version: version, MaxBots: maxBots,
+		Token:    func() string { return strings.TrimSpace(os.Getenv("CONTROL_TOKEN")) },
+		Reserved: []string{"funding", "bounce", "engine", "funding.carry", "bounce.density"}}, kinds...)
+	if err != nil {
+		log.Printf("trader: engine off: %v", err)
+		return nil, nil
+	}
+	return mgr, hub
 }
 
 func enabledBots(s string) []string {

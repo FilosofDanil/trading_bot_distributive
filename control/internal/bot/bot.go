@@ -7,6 +7,7 @@ import (
 	"errors"
 	"log"
 	"regexp"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -152,7 +153,13 @@ func (b *Bot) RegisterCommands() {
 			{Command: "ping", Description: "Проверить все раннеры"},
 		},
 	}
-	for name, c := range b.extra {
+	names := make([]string, 0, len(b.extra))
+	for name := range b.extra {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	for _, name := range names {
+		c := b.extra[name]
 		menus[""] = append(menus[""], tgbotapi.BotCommand{Command: name, Description: c.EN})
 		menus[i18n.RU] = append(menus[i18n.RU], tgbotapi.BotCommand{Command: name, Description: c.RU})
 	}

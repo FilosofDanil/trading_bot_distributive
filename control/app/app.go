@@ -45,11 +45,19 @@ type Options struct {
 	CheckOnly bool   // validate config and the Telegram token, then return
 	Version   string // in the heartbeat ("trader 1.0.0")
 
-	Runners     []Runner // in-process runners (added to the ones in RUNNERS)
-	KeyLoopback string   // serve the stored Binance key on this loopback address only (127.0.0.1:8090)
+	Runners     []Runner  // in-process runners (added to the ones in RUNNERS)
+	KeyLoopback string    // serve the stored Binance key on this loopback address only (127.0.0.1:8090)
+	Commands    []Command // extra Telegram commands (trader: the engine's /newbot, /editbot, ...)
 
 	// Started is called (in its own goroutine) once Telegram, the store, the guard and the key server are up.
 	Started func(h *Handle)
+}
+
+// Command is an extra Telegram command of the embedding service. Run gets the chat (= the user in a private chat)
+// and the text after the command; every returned string is sent as one HTML message.
+type Command struct {
+	Name, EN, RU string
+	Run          func(ctx context.Context, chatID int64, args string) []string
 }
 
 // Handle lets the embedding service talk to the owner.
@@ -153,6 +161,14 @@ func Run(ctx context.Context, o Options) error {
 					b.Reply(chatID, lang, "⚠️ Снимок не сделан: "+guard.Escape(err.Error()))
 				}
 			}})
+	}
+	for _, c := range o.Commands {
+		c := c
+		b.AddCommand(c.Name, bot.Command{EN: c.EN, RU: c.RU, Run: func(ctx context.Context, chatID int64, lang, args string) {
+			for _, t := range c.Run(ctx, chatID, args) {
+				b.Reply(chatID, lang, t)
+			}
+		}})
 	}
 	b.RegisterCommands()
 

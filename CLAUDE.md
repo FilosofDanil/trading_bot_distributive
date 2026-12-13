@@ -31,6 +31,13 @@ RAM costs about $10 per GB a month on Railway. A volume costs $0.15 per GB a mon
   `trader/go.mod` pulls them in with `replace ../<dir>`; trader's build context is the repo root. A new bot = a new
   module with an `app` package + a case in `trader/main.go` + its settings under its own env prefix
   (`CARRY_*`, `BOUNCE_*`, ...). Do not add a separate Railway service for a bot.
+- A new strategy is preferably a **kind** in `engine/` (docs/engine.md): a `engine.Kind` with a ParamDef table and
+  a `Start` func, registered in `trader/main.go`. Instances are created at runtime (`/newbot`), never by env.
+  Specs are immutable: changing a parameter = a new revision; a kind change that alters decisions bumps its
+  `Version`. Paper fills go through `engine/paper` only. In-process kinds share `engine/market` (one WS); a kind
+  whose code uses package globals runs as a child process (`trader child <name>`, see trader/kinds.go).
+- Binance USD-M kline streams come from `wss://fstream.binance.com/market/stream`; the legacy `/stream` accepted the
+  subscription but sent no klines (2026-12-13).
 - `watchdog/` is the only other long-running service: trader pings it every minute; it alerts through the same
   Telegram bot (sendMessage only, never getUpdates). `tools/volexport` exists only for the one-time volume copy.
 - Railway service settings (root directory, Dockerfile path, watch paths) live in the services, not in

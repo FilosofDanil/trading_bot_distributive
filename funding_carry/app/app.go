@@ -9,6 +9,7 @@ package app
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"os"
@@ -69,7 +70,19 @@ func NewRunner(env Env) (*runner.Runner, error) {
 	if err != nil {
 		return nil, fmt.Errorf("RUN_AFTER_MIN: %w", err)
 	}
+	if raw := strings.TrimSpace(get(env, "PARAMS", "")); raw != "" {
+		if err := applyParams(raw); err != nil {
+			return nil, fmt.Errorf("PARAMS: %w", err)
+		}
+	}
 	if mode == "paper" {
+		if v, ok := env("MAX_COINS"); ok && strings.TrimSpace(v) != "" { // unset: paper keeps its own default
+			k, err := strconv.Atoi(strings.TrimSpace(v))
+			if err != nil {
+				return nil, fmt.Errorf("MAX_COINS: %w", err)
+			}
+			strategy.P.K = k
+		}
 		store, err := state.New(get(env, "STATE_FILE", "/data/carry_state.json"), capital)
 		if err != nil {
 			return nil, err
@@ -131,6 +144,52 @@ func NewRunner(env Env) (*runner.Runner, error) {
 		return nil, err
 	}
 	return runner.New(store, runAfter, "live", lv), nil
+}
+
+// ParamDefaults are the strategy parameters a carry bot of the engine starts from (PARAMS keys).
+func ParamDefaults() map[string]float64 {
+	p := strategy.P
+	return map[string]float64{"k": float64(p.K), "kmin": float64(p.Kmin), "min_f8": p.MinF8, "exit_f8": p.ExitF8,
+		"lookback": float64(p.Lookback), "buffer": p.Buffer, "calm": p.Calm, "band": p.Band, "margin": p.Margin,
+		"delist_days": float64(p.DelistDays), "pair_stop": p.PairStop}
+}
+
+// applyParams sets strategy.P from a PARAMS JSON object (keys of ParamDefaults; unknown keys are an error).
+func applyParams(raw string) error {
+	var m map[string]float64
+	if err := json.Unmarshal([]byte(raw), &m); err != nil {
+		return err
+	}
+	p := &strategy.P
+	for k, v := range m {
+		switch k {
+		case "k":
+			p.K = int(v)
+		case "kmin":
+			p.Kmin = int(v)
+		case "min_f8":
+			p.MinF8 = v
+		case "exit_f8":
+			p.ExitF8 = v
+		case "lookback":
+			p.Lookback = int(v)
+		case "buffer":
+			p.Buffer = v
+		case "calm":
+			p.Calm = v
+		case "band":
+			p.Band = v
+		case "margin":
+			p.Margin = v
+		case "delist_days":
+			p.DelistDays = int(v)
+		case "pair_stop":
+			p.PairStop = v
+		default:
+			return fmt.Errorf("unknown key %q", k)
+		}
+	}
+	return nil
 }
 
 // permissionHint says what to do about the missing permissions (the read-only HMAC note only when trading itself is off).

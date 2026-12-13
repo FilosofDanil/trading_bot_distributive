@@ -293,4 +293,30 @@ copied by `tools/volexport` (deployed on the old runner services) → trader pul
 - [x] docs: README (round 6 diagram + variables), CLAUDE.md (one trading service, watchdog, backups)
 - Later (owner): delete the old services density-bounce and funding-carry (now volexport) with their volumes once
   the copy is no longer needed; they cost a little RAM each.
-- [ ] docs: README architecture, CLAUDE.md (one service), engine_plan.md note
+- [x] docs: README architecture, CLAUDE.md (one service); engine_plan.md is the owner's untracked draft, left as is
+
+# Round 7 — configurable bots: kinds and instances (goal 2026-12-13)
+
+Owner: a strategy is a model (kind); a bot is an instance of a kind with its own settings (paper/live, capital,
+modes, parameters), so many copies of one strategy run side by side in different configurations, tested on paper
+against the live market (not a backtest). Plus the other strategies from the discussion (SwingBot swing.bounce,
+swing.breakout from trading_infrastructure.html / Trading_Bot/swingbot).
+
+Design (engine_plan.md principles, file store instead of Postgres): module `engine/` inside trader.
+- kind = code (param table with defaults/limits, modes); bot = immutable spec (name, kind, mode, capital, params
+  fully expanded); edit = new revision with a clean history; delete = retire (history kept). /data/engine/bots.json.
+- one control runner "engine" lists every instance as a strategy, so /bots, /bot, pause/resume, plan, report,
+  events work unchanged; management commands /kinds /newbot /editbot /delbot /botspec.
+- swing.* run in process on a shared Binance market hub (one WS, ref-counted kline subscriptions, REST backfill)
+  with a paper broker on the live tape (latency, slippage, taker/maker fees, gaps through the stop, real funding,
+  exchange lot/min-notional filters).
+- density.bounce / funding.carry instances run as child processes of the same binary (their params are package
+  globals), proxied under the instance name. The existing live bots stay as they are.
+- Live for new instances: not from Telegram in this round (paper only); the live bots stay env-configured.
+
+- [x] Python reference signals (swing bounce + flow) → engine/swing/testdata, Go parity tests
+- [x] engine: kinds, spec/registry (revisions), store, paper broker, market hub, runner API, manager
+- [x] swing.bounce / swing.breakout kinds; density.bounce / funding.carry child kinds
+- [x] trader wiring (engine runner, child mode, Telegram commands), Dockerfile, CI
+- [ ] tests green; deploy; create paper instances from Telegram path; verify in logs
+- [x] docs: README, CLAUDE.md
