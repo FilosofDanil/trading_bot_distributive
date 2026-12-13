@@ -285,6 +285,12 @@ copied by `tools/volexport` (deployed on the old runner services) → trader pul
       container), bots started only after that: bounce.density v0.5.0 live, 78 trades so far (-24.40 USDT);
       funding.carry v0.2.0 live, equity 300, 0 pairs; key served once over loopback; watchdog start message sent,
       first ping 10:33:44; catch-up backup sent 10:34:44 (8 files, 113 KB)
-- [ ] alert test: watchdog PING_TOKEN broken on purpose (10:36) → watchdog "no pings" + trader "watchdog не
-      отвечает"; token restored → recovery; then a trader redeploy → "перезапущен штатно", markers skip migration
+- [x] alert test (2026-12-13): watchdog PING_TOKEN broken on purpose → 10:39:13 watchdog "🔴 от trader не было ни
+      одного пинга за 3 мин" (delivered) and 10:45:22 trader "🐕 watchdog не отвечает 5 мин"; token restored →
+      11:21:22 "watchdog снова принимает пинги". Planned restart first came through as a crash (process exited
+      before the bye) → fixed in 3a3538a; 11:25:00 "ℹ️ trader перезапущен штатно, простой 1 с". Every restart:
+      migration skipped by the markers, both bots reloaded their state (bounce 78 trades, carry equity 300).
+- [x] docs: README (round 6 diagram + variables), CLAUDE.md (one trading service, watchdog, backups)
+- Later (owner): delete the old services density-bounce and funding-carry (now volexport) with their volumes once
+  the copy is no longer needed; they cost a little RAM each.
 - [ ] docs: README architecture, CLAUDE.md (one service), engine_plan.md note
