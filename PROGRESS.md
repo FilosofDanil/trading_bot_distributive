@@ -318,5 +318,14 @@ Design (engine_plan.md principles, file store instead of Postgres): module `engi
 - [x] engine: kinds, spec/registry (revisions), store, paper broker, market hub, runner API, manager
 - [x] swing.bounce / swing.breakout kinds; density.bounce / funding.carry child kinds
 - [x] trader wiring (engine runner, child mode, Telegram commands), Dockerfile, CI
-- [ ] tests green; deploy; create paper instances from Telegram path; verify in logs
+- [x] tests green; deploy a9a384c (2026-12-13 18:12 UTC): engine up, 4 kinds, 0 bots (only the owner's Telegram could
+      create them)
+
+## Round 7b — bots from config, working on prod (goal 2026-12-14)
+- [x] engine/seed.go: ENGINE_BOTS (one /newbot line per bot) applied at every start: create new names, new revision
+      for a changed line of a variable-made bot, Telegram-made/edited/retired bots left alone; report to the chat
+- [x] fix: /editbot notify=… alone answered "ничего не изменилось" (notify is not in the hash)
+- [x] tests: engine/seed_test.go; trader smoke test seeds the production set
+- [ ] live smoke (6 bots, 150 s on Binance)
+- [ ] Railway: ENGINE_BOTS on trader, commit + push (deploys), verify in logs: 6 bots running, memory, no errors
 - [x] docs: README, CLAUDE.md

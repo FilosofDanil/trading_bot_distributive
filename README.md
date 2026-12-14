@@ -39,7 +39,9 @@ parameters and journal. Any number of copies of one kind run side by side in dif
 mode on the live Binance stream (latency, slippage, taker/maker fees, wick stops, real funding, lot rules), not a
 backtest. Kinds: `swing.bounce`, `swing.breakout` (SwingBot, ported from Python with a bar-by-bar parity test),
 `density.bounce`, `funding.carry` (the live bots' code, run as child processes). Telegram: `/kinds`, `/kind`,
-`/newbot`, `/clonebot`, `/editbot`, `/delbot`, `/botspec`, `/engine`; the bots also appear in `/bots`. Details:
+`/newbot`, `/clonebot`, `/editbot`, `/delbot`, `/botspec`, `/engine`; the bots also appear in `/bots`. The set of
+bots can also be declared in the trader variable `ENGINE_BOTS` (one `/newbot` line per bot): applied at every start,
+new names are created, changed lines become new revisions, bots changed or retired from Telegram are left alone. Details:
 [`docs/engine.md`](docs/engine.md). New bots are paper-only for now; the env-configured `funding` and `bounce`
 runners are unchanged.
 

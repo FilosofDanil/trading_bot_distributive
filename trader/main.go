@@ -85,6 +85,13 @@ func main() {
 				mgr.SetNotify(h.NotifyAll)
 				go hub.Run(ctx)
 				mgr.Start(ctx)
+				if seed := os.Getenv("ENGINE_BOTS"); strings.TrimSpace(seed) != "" {
+					go func() { // an edit waits for the old revision to flatten: keep control's start free
+						if rep := mgr.Seed(seed); len(rep) > 0 {
+							h.NotifyAll("🧩 <b>ENGINE_BOTS</b>\n" + escape(strings.Join(rep, "\n")))
+						}
+					}()
+				}
 			}
 		},
 	})

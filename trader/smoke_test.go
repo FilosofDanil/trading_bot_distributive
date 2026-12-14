@@ -48,18 +48,30 @@ func TestEngineSmoke(t *testing.T) {
 	defer cancel()
 	go hub.Run(ctx)
 	m.Start(ctx)
-	for _, c := range []string{
-		"sb.live swing.bounce capital=200",
-		"sb.trend0 swing.bounce trend_bars=0 pivot_k=6 setup=breakout notional=0 risk_pct=1",
-		"sbk.both swing.breakout setups=both symbols=ETH,SOL,DOGE",
-		"db.paper density.bounce capital=100 watch=6",
-		"fc.paper funding.carry capital=500 k=3",
-	} {
-		out := m.Commands()[3].Run(ctx, 1, c) // /newbot
-		t.Log(out[0])
-		if strings.Contains(out[0], "⚠️") {
-			t.Fatal(out)
+	seed := os.Getenv("ENGINE_BOTS") // the production set by default
+	if seed == "" {
+		seed = strings.Join([]string{
+			"sb.live swing.bounce capital=200",
+			"sb.brk swing.bounce setup=breakout trend_bars=0 pivot_k=6 notional=0 risk_pct=1",
+			"sbk.flow swing.breakout capital=200",
+			"sbk.both swing.breakout setups=both symbols=ETH,SOL,DOGE",
+			"db.wide density.bounce capital=100 watch=10",
+			"fc.k3 funding.carry capital=500 k=3",
+		}, ";")
+	}
+	rep := m.Seed(seed)
+	for _, l := range rep {
+		t.Log(l)
+		if !strings.Contains(l, "создан") || strings.Contains(l, "не создан") {
+			t.Fatal(rep)
 		}
+	}
+	if len(rep) != len(engine.ParseSeed(seed)) {
+		t.Fatal(rep)
+	}
+	var ids []string
+	for _, l := range engine.ParseSeed(seed) {
+		ids = append(ids, l.Name)
 	}
 	time.Sleep(time.Duration(secs) * time.Second)
 	h := m.Handler()
@@ -85,10 +97,10 @@ func TestEngineSmoke(t *testing.T) {
 			t.Errorf("%s is not running: %s", s.ID, le)
 		}
 	}
-	if len(list) != 5 {
+	if len(list) != len(ids) {
 		t.Fatalf("%d bots", len(list))
 	}
-	for _, id := range []string{"sb.live", "sb.trend0", "sbk.both", "db.paper", "fc.paper"} {
+	for _, id := range ids {
 		t.Logf("plan %s: %.1500s", id, get("/v1/strategies/"+id+"/plan"))
 		t.Logf("events %s: %.1500s", id, get("/v1/strategies/"+id+"/events?n=5"))
 	}

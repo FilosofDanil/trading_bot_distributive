@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"net/http"
@@ -421,6 +422,8 @@ var commonDefs = []ParamDef{
 	{Key: "notify", Type: Enum, Default: "closes", Choices: []string{"none", "closes", "all"}, Help: "что слать в Telegram: ничего, закрытия сделок, всё (входы, сигналы)"},
 }
 
+const errUnchanged = "ничего не изменилось"
+
 // CreateReq is /newbot, /clonebot, /editbot.
 type CreateReq struct {
 	Name   string
@@ -527,8 +530,8 @@ func (m *Manager) Create(req CreateReq) (Spec, *Spec, error) {
 		if base == nil {
 			return Spec{}, nil, fmt.Errorf("нет бота %s", name)
 		}
-		if base.Hash == s.Hash {
-			return Spec{}, nil, fmt.Errorf("ничего не изменилось")
+		if base.Hash == s.Hash && base.Notify == s.Notify {
+			return Spec{}, nil, errors.New(errUnchanged)
 		}
 		old, oldRev = base, base.Rev
 		m.flattenAndStop(name)

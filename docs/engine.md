@@ -65,4 +65,24 @@ engine/swingkind   виды swing.bounce и swing.breakout
 trader/kinds.go    виды density.bounce и funding.carry (дочерние процессы `trader child density|carry`)
 ```
 
-Переменные: `ENGINE=off` выключает движок; `ENGINE_MAX_BOTS` (20); `ENGINE_REST`, `ENGINE_WS` — другие адреса Binance.
+## Набор ботов из переменной `ENGINE_BOTS`
+
+Ботов можно описать в переменной Railway сервиса trader: по строке (или через `;`) на бота, формат как у `/newbot`,
+`#` — комментарий:
+
+```
+sb.live swing.bounce capital=200
+sb.brk swing.bounce setup=breakout trend_bars=0 pivot_k=6 notional=0 risk_pct=1
+fc.k3 funding.carry capital=500 k=3
+```
+
+При каждом старте trader (деплой, смена переменной):
+- бота с таким именем ещё не было — создаётся;
+- бот создан из переменной и строка задаёт другие значения — новая ревизия (как `/editbot`); та же строка — ничего;
+- бот менялся из Telegram (`/editbot`) или убран (`/delbot`) — переменная его больше не трогает: последнее слово за Telegram;
+- строку убрали из переменной — бот продолжает работать (убрать: `/delbot`). Ключ, убранный из строки, сохраняет
+  прежнее значение; чтобы вернуть значение по умолчанию, напиши его явно.
+
+Что сделано, приходит одним сообщением «🧩 ENGINE_BOTS» в чат.
+
+Переменные: `ENGINE=off` выключает движок; `ENGINE_BOTS` — набор ботов (выше); `ENGINE_MAX_BOTS` (20); `ENGINE_REST`, `ENGINE_WS` — другие адреса Binance.
