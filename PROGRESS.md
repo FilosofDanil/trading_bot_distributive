@@ -326,6 +326,9 @@ Design (engine_plan.md principles, file store instead of Postgres): module `engi
       for a changed line of a variable-made bot, Telegram-made/edited/retired bots left alone; report to the chat
 - [x] fix: /editbot notify=… alone answered "ничего не изменилось" (notify is not in the hash)
 - [x] tests: engine/seed_test.go; trader smoke test seeds the production set
-- [ ] live smoke (6 bots, 150 s on Binance)
-- [ ] Railway: ENGINE_BOTS on trader, commit + push (deploys), verify in logs: 6 bots running, memory, no errors
+- [x] live smoke (6 bots, 150 s on Binance): all created from the seed, all running, sb.live opened a paper LTC short,
+      engine RSS 24 MB, 36 streams
+- [x] Railway: ENGINE_BOTS set on trader (--skip-deploys), commit 496885b pushed → deployment SUCCESS 2026-12-14
+      10:35 UTC: sb.live, sb.brk (swing.bounce), sbk.flow, sbk.both (swing.breakout), db.wide (density.bounce child),
+      fc.k3 (funding.carry child) created r1–r6, all paper; live funding / bounce restarted unchanged
 - [x] docs: README, CLAUDE.md
